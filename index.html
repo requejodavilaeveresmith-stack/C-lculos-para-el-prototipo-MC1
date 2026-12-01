@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cálculos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --fondo: #f5f6f8;
+    --tarjeta: #ffffff;
+    --texto: #1c2430;
+    --suave: #5d6b7c;
+    --borde: #d3dae3;
+    --cabecera: #e8eef7;
+    --acento: #1f5fbf;
+    --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #12161c;
+      --tarjeta: #1b212a;
+      --texto: #e8ecf1;
+      --suave: #9aa7b6;
+      --borde: #3a4452;
+      --cabecera: #252e3a;
+      --acento: #6aa2f5;
+      --error: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 1rem;
+    background: var(--fondo);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 64rem; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  h1 { margin: 0; font-size: 1.4rem; }
+  a.descargar {
+    padding: .55rem 1rem;
+    border-radius: 8px;
+    background: var(--acento);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .pestanas { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+  .pestanas button {
+    padding: .4rem .9rem;
+    border: 1px solid var(--borde);
+    border-radius: 999px;
+    background: var(--tarjeta);
+    color: var(--texto);
+    font-size: .9rem;
+    cursor: pointer;
+  }
+  .pestanas button[aria-selected="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .tabla {
+    overflow: auto;
+    max-height: 75vh;
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  th, td { padding: .45rem .7rem; border-bottom: 1px solid var(--borde); text-align: left; white-space: nowrap; }
+  tr:first-child td { background: var(--cabecera); font-weight: 600; position: sticky; top: 0; }
+  #estado { color: var(--suave); }
+  #estado.error { color: var(--error); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cálculos</h1>
+    <a class="descargar" id="descargar" href="Calculos.xlsx" download>Descargar el Excel</a>
+  </header>
+  <p id="estado" role="status">Cargando…</p>
+  <div class="pestanas" id="pestanas" role="tablist"></div>
+  <div class="tabla" id="tabla" hidden></div>
+</main>
+
+<script>
+  // El archivo debe llamarse Calculos.xlsx y estar en la misma carpeta que esta página.
+  const ARCHIVO = "Calculos.xlsx";
+  const MAX_FILAS = 2000;
+  const estado = document.getElementById("estado");
+  const pestanas = document.getElementById("pestanas");
+  const contenedor = document.getElementById("tabla");
+
+  function mostrar(hoja) {
+    const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "", raw: false });
+    const tabla = document.createElement("table");
+    filas.slice(0, MAX_FILAS).forEach(fila => {
+      const tr = document.createElement("tr");
+      fila.forEach(celda => {
+        const td = document.createElement("td");
+        td.textContent = celda;
+        tr.appendChild(td);
+      });
+      tabla.appendChild(tr);
+    });
+    contenedor.replaceChildren(tabla);
+    contenedor.hidden = false;
+    estado.textContent = filas.length > MAX_FILAS
+      ? "Se muestran las primeras " + MAX_FILAS + " filas. Descarga el archivo para verlo completo."
+      : "";
+  }
+
+  async function cargar() {
+    try {
+      const r = await fetch(ARCHIVO);
+      if (!r.ok) throw new Error();
+      const libro = XLSX.read(await r.arrayBuffer(), { type: "array" });
+      libro.SheetNames.forEach((nombre, i) => {
+        const b = document.createElement("button");
+        b.textContent = nombre;
+        b.setAttribute("role", "tab");
+        b.addEventListener("click", () => {
+          pestanas.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", "false"));
+          b.setAttribute("aria-selected", "true");
+          mostrar(libro.Sheets[nombre]);
+        });
+        pestanas.appendChild(b);
+        if (i === 0) b.click();
+      });
+    } catch (e) {
+      estado.textContent = "No se pudo cargar el documento. Comprueba que Calculos.xlsx está publicado junto a esta página.";
+      estado.className = "error";
+      document.getElementById("descargar").hidden = true;
+    }
+  }
+  cargar();
+</script>
+</body>
+</html>
